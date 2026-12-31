@@ -1,0 +1,9 @@
+{
+  "name": "Espai3D · Disseny IA & VR 360°",
+  "short_name": "Espai3D",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "orientation": "any"
+}

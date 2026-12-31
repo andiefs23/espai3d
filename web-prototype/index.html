@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Espai3D · Escàner LiDAR, Inventari Editable, Disseny IA i VR 360°</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242e;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #e87a3e;
+      --accent-hover: #f28a52;
+      --indigo: #5b6cf9;
+      --green: #34d399;
+      --danger: #ef4444;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      grid-template-rows: 58px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Header */
+    .topbar {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #c85224);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      color: #fff;
+    }
+
+    .room-pill {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-family: var(--mono);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: var(--border-strong); background: #262c38; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-vr { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+    .btn-vr:hover { background: #6d7cff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.76rem; }
+
+    /* Viewport 3D / VR */
+    .viewport-wrap {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1d222c 0%, #0d0f13 100%);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #sceneCanvas:active { cursor: grabbing; }
+
+    /* Floating HUD overlays */
+    .hud-top-left {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(15, 17, 21, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      width: fit-content;
+    }
+
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-bottom > * { pointer-events: auto; }
+
+    .selected-bar {
+      background: rgba(23, 26, 33, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      max-width: 560px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+
+    .selected-bar.visible { display: flex; }
+
+    .cam-controls {
+      display: flex;
+      gap: 6px;
+      background: rgba(23, 26, 33, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 10px;
+    }
+
+    /* VR Overlay Controls */
+    .vr-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .vr-hud.active { display: block; }
+
+    .vr-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .vr-pad {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .vr-pad button {
+      background: rgba(15, 17, 21, 0.78);
+      border: 1px solid var(--border-strong);
+      color: #fff;
+      border-radius: 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .vr-pad button:active { background: var(--indigo); }
+
+    .vr-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border: 1.5px solid rgba(255,255,255,0.55);
+      border-radius: 50%;
+    }
+
+    /* LiDAR Scan Overlay */
+    .scan-banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 17, 21, 0.88);
+      border: 1px solid var(--green);
+      border-radius: 14px;
+      padding: 16px 24px;
+      text-align: center;
+      display: none;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .scan-banner.active { display: block; }
+
+    /* Right Sidebar */
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 12px 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+      background: var(--panel);
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: none;
+    }
+
+    .tab-content.active { display: block; }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-val { font-size: 1.1rem; font-weight: 800; font-family: var(--mono); }
+    .stat-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+
+    .inv-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+
+    .inv-item:hover { border-color: var(--border-strong); }
+    .inv-item.selected { border-color: var(--accent); background: rgba(232, 122, 62, 0.1); }
+    .inv-item.removed { opacity: 0.58; }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.3);
+      flex-shrink: 0;
+    }
+
+    .inv-title { font-size: 0.86rem; font-weight: 600; }
+    .inv-meta { font-size: 0.72rem; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+    .section-lbl {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 16px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    textarea, input[type="password"], input[type="text"] {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      resize: vertical;
+    }
+
+    textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .preset-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+
+    .preset-card:hover, .preset-card.active { border-color: var(--accent); }
+    .preset-card strong { display: block; font-size: 0.8rem; }
+    .preset-card span { font-size: 0.7rem; color: var(--muted); }
+
+    .proposal-box {
+      background: rgba(232, 122, 62, 0.1);
+      border: 1px solid rgba(232, 122, 62, 0.45);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .proposal-box.visible { display: block; }
+
+    /* Reference Photo Uploader */
+    .ref-dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: border-color 0.16s, background 0.16s;
+      margin-bottom: 10px;
+    }
+    .ref-dropzone:hover, .ref-dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(232, 122, 62, 0.08);
+    }
+    .ref-thumbs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .ref-thumb {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+    }
+    .ref-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ref-thumb button {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 17, 21, 0.85);
+      color: #fff;
+      font-size: 0.68rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .palette-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      background: var(--panel-2);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .palette-bar.visible { display: flex; }
+    .palette-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+
+    /* Photo Gallery */
+    .photo-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .photo-card img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16/10;
+      object-fit: cover;
+    }
+
+    .photo-card-body {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #11141a;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      z-index: 99;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 860px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 54px 48vh 1fr;
+      }
+      .sidebar { border-left: none; border-top: 1px solid var(--border); }
+      .room-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">3D</span>
+        <span>Espai3D</span>
+        <span class="room-pill" id="roomMetricsPill">5.4 × 4.4 m · 23.8 m²</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="scanBtn" title="Simular escaneig LiDAR">◎ Escanejar LiDAR</button>
+        <button class="btn btn-accent" id="photoBtn" title="Capturar foto fotorealista">◉ Foto realista</button>
+        <button class="btn btn-vr" id="vrToggleBtn" title="Mode VR 360° en primera persona">VR 360°</button>
+      </div>
+    </header>
+
+    <!-- 3D / VR Interactive Viewport -->
+    <main class="viewport-wrap" id="viewportWrap">
+      <canvas id="sceneCanvas"></canvas>
+
+      <div class="hud-top-left" id="orbitHud">
+        <div class="hud-badge">
+          <span class="dot-live"></span>
+          <span id="modeLabel">Mapa 3D Editable · Arrossega per girar · Toca un moble</span>
+        </div>
+        <div class="hud-badge" id="styleBadge" style="display:none;border-color:var(--accent);"></div>
+      </div>
+
+      <!-- LiDAR Scanning Overlay -->
+      <div class="scan-banner" id="scanBanner">
+        <div style="font-family:var(--mono);color:var(--green);font-weight:700;font-size:0.86rem;">ESCANEIG LiDAR EN CURS...</div>
+        <div id="scanProgressText" style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Detectant parets i mobiliari 3D</div>
+      </div>
+
+      <!-- Bottom Floating Controls (Orbit Mode) -->
+      <div class="hud-bottom" id="orbitBottomHud">
+        <div class="selected-bar" id="selectedBar">
+          <div>
+            <div id="selName" style="font-weight:700;font-size:0.9rem;"></div>
+            <div id="selMeta" style="font-size:0.74rem;color:var(--muted);font-family:var(--mono);"></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="selRotateBtn">↻ Girar 90°</button>
+            <button class="btn btn-sm" id="selColorBtn">◐ Color</button>
+            <button class="btn btn-sm btn-danger" id="selDeleteBtn">✕ Eliminar virtualment</button>
+          </div>
+        </div>
+
+        <div class="cam-controls">
+          <button class="btn btn-sm" id="zoomInBtn" title="Apropar">+</button>
+          <button class="btn btn-sm" id="zoomOutBtn" title="Allunyar">−</button>
+          <button class="btn btn-sm" id="resetCamBtn" title="Centrar vista">⟲</button>
+        </div>
+      </div>
+
+      <!-- Full-screen VR 360° First-Person HUD -->
+      <div class="vr-hud" id="vrHud">
+        <div class="vr-top">
+          <button class="btn" id="exitVrBtn">← Sortir de VR 360°</button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" id="gyroBtn">◎ Giroscopi: OFF</button>
+            <button class="btn btn-accent" id="vrPhotoBtn">◉ Foto des de VR</button>
+          </div>
+        </div>
+        <div class="vr-crosshair"></div>
+        <div class="vr-pad" aria-label="Controls de moviment VR">
+          <div></div>
+          <button data-move="fwd">▲</button>
+          <div></div>
+          <button data-move="left">◀</button>
+          <button data-move="back">▼</button>
+          <button data-move="right">▶</button>
+        </div>
+        <div style="position:absolute;bottom:24px;right:20px;background:rgba(15,17,21,0.75);border:1px solid var(--border);padding:7px 12px;border-radius:99px;font-size:0.74rem;color:var(--muted);">
+          Arrossega per mirar 360° · WASD o fletxes per caminar
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Control Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="inventoryTab">Inventari</button>
+        <button class="tab-btn" data-tab="aiTab">Disseny IA</button>
+        <button class="tab-btn" data-tab="photosTab">Fotos (<span id="photoCount">0</span>)</button>
+      </div>
+
+      <!-- Tab 1: Editable Inventory -->
+      <section class="tab-content active" id="inventoryTab">
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-val" id="statActive">0</div>
+            <div class="stat-lbl">Actius</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statRemoved" style="color:#fca5a5;">0</div>
+            <div class="stat-lbl">Eliminats</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statArea">23.8</div>
+            <div class="stat-lbl">m²</div>
+          </div>
+        </div>
+
+        <div class="section-lbl">
+          <span>Mobiliari i deco detectats</span>
+          <button class="btn btn-sm" id="exportInvBtn">JSON ↓</button>
+        </div>
+        <div id="activeInventoryList"></div>
+
+        <div id="removedSection" style="display:none;">
+          <div class="section-lbl">
+            <span>Eliminats virtualment</span>
+            <button class="btn btn-sm" id="restoreAllBtn">Restaurar tots</button>
+          </div>
+          <div id="removedInventoryList"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: AI Interior Designer (Gemini) -->
+      <section class="tab-content" id="aiTab">
+        <div class="section-lbl" style="margin-top:0;">
+          <span>Fotos de referència (inspiració)</span>
+          <span id="refCountLbl" style="font-family:var(--mono);">0/4</span>
+        </div>
+        <div class="ref-dropzone" id="refDropzone" role="button" tabindex="0">
+          <div style="font-size:0.82rem;font-weight:700;">+ Adjuntar fotos de referència</div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">Arrossega o selecciona fins a 4 imatges (Pinterest, revistes, mobles...)</div>
+          <input type="file" id="refFileInput" accept="image/*" multiple style="display:none;" />
+        </div>
+        <div class="ref-thumbs" id="refThumbs"></div>
+        <div class="palette-bar" id="paletteBar">
+          <span>Paleta extreta:</span>
+          <div id="paletteDots" style="display:flex;gap:5px;"></div>
+        </div>
+
+        <div class="section-lbl">Tria un estil o descriu-lo a la IA</div>
+        <div class="preset-grid" id="presetGrid">
+          <button class="preset-card active" data-preset="mediterrani">
+            <strong>Mediterrani Càlid</strong>
+            <span>Calç sorra, roure, lli i terracota</span>
+          </button>
+          <button class="preset-card" data-preset="japandi">
+            <strong>Japandi Serè</strong>
+            <span>Minimalisme càlid, fusta clara</span>
+          </button>
+          <button class="preset-card" data-preset="industrial">
+            <strong>Loft Industrial</strong>
+            <span>Ciment, pell camel i ferro negre</span>
+          </button>
+          <button class="preset-card" data-preset="nordic">
+            <strong>Nòrdic Lluminós</strong>
+            <span>Blanc pur, bedoll i blaus suaus</span>
+          </button>
+        </div>
+
+        <textarea id="aiPromptInput" rows="3" placeholder="Ex: Vull un saló mediterrani lluminós amb parets sorra, sofà de lli blanc i plantes naturals...">Saló mediterrani càlid amb parets de calç sorra, fusta de roure natural, sofà de lli cru i llum de tarda.</textarea>
+
+        <button class="btn btn-accent" id="generateAiBtn" style="width:100%;margin-top:10px;padding:11px;">
+          ✦ Generar proposta amb IA
+        </button>
+
+        <div class="proposal-box" id="proposalBox">
+          <div id="proposalTitle" style="font-weight:700;font-size:0.92rem;color:#ffb085;"></div>
+          <p id="proposalSummary" style="font-size:0.8rem;color:var(--text);margin:6px 0 10px;line-height:1.45;"></p>
+          <button class="btn btn-accent" id="applyProposalBtn" style="width:100%;">
+            Aplicar disseny al mapa 3D →
+          </button>
+        </div>
+
+        <div class="section-lbl" style="margin-top:20px;">Connexió Gemini API (opcional)</div>
+        <input type="password" id="geminiKeyInput" placeholder="Enganxa la clau API de Gemini (buit = mode demo)" />
+        <p style="font-size:0.72rem;color:var(--muted);margin:6px 0 0;line-height:1.4;">
+          Sense clau funciona el motor local integrat. Amb una clau de Gemini, les propostes es generen en viu amb <code>gemini-2.5-flash</code>.
+        </p>
+      </section>
+
+      <!-- Tab 3: Photorealistic Photos -->
+      <section class="tab-content" id="photosTab">
+        <div class="section-lbl" style="margin-top:0;">Fotos renderitzades de l'espai renovat</div>
+        <p style="font-size:0.78rem;color:var(--muted);margin:0 0 12px;">
+          Enquadra qualsevol angle en 3D o dins el mode VR 360° i prem <strong>«Foto realista»</strong> per capturar una imatge amb il·luminació arquitectònica.
+        </p>
+        <div id="photosList">
+          <div style="text-align:center;padding:30px 12px;color:var(--muted);font-size:0.82rem;border:1px dashed var(--border);border-radius:10px;">
+            Encara no has fet cap foto. Prem «Foto realista» a dalt!
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ----------------------------------------------------------------------
+    // 1. Room & Editable Inventory State
+    // ----------------------------------------------------------------------
+    const INITIAL_ITEMS = [
+      { id: 'sofa', name: 'Sofà 3 places', cat: 'Sofà', x: 0.0, z: -1.35, w: 2.25, h: 0.84, d: 0.94, rot: 0, color: '#4c5d70', material: 'Teixit gris blau', removed: false, kind: 'sofa' },
+      { id: 'ctable', name: 'Taula de centre', cat: 'Taula', x: 0.0, z: -0.18, w: 1.15, h: 0.42, d: 0.65, rot: 0, color: '#8f653d', material: 'Fusta de noguera', removed: false, kind: 'table' },
+      { id: 'chair', name: 'Butaca lectura', cat: 'Cadira', x: -1.8, z: 0.15, w: 0.82, h: 0.84, d: 0.82, rot: 0.55, color: '#b57b4a', material: 'Pell camel', removed: false, kind: 'sofa' },
+      { id: 'tvunit', name: 'Moble TV baix', cat: 'Moble', x: 0.0, z: 1.82, w: 1.9, h: 0.5, d: 0.44, rot: 0, color: '#5b422f', material: 'Fusta fosca', removed: false, kind: 'box' },
+      { id: 'tv', name: 'Televisor 55"', cat: 'Televisor', x: 0.0, z: 1.88, w: 1.26, h: 0.72, d: 0.08, yBase: 0.52, rot: 0, color: '#181b21', material: 'Pantalla OLED', removed: false, kind: 'box' },
+      { id: 'lamp', name: 'Làmpada de peu', cat: 'Il·luminació', x: 1.72, z: -1.42, w: 0.36, h: 1.68, d: 0.36, rot: 0, color: '#efe4cf', material: 'Metall i lli', removed: false, kind: 'lamp' },
+      { id: 'rug', name: 'Catifa saló', cat: 'Catifa', x: 0.0, z: -0.35, w: 2.9, h: 0.025, d: 2.1, rot: 0, color: '#d5cab6', material: 'Llana teixida', removed: false, kind: 'rug' },
+      { id: 'plant', name: 'Planta Ficus', cat: 'Decoració', x: 2.08, z: 1.45, w: 0.48, h: 1.25, d: 0.48, rot: 0, color: '#3f6d4d', material: 'Test ceràmic', removed: false, kind: 'plant' },
+      { id: 'shelf', name: 'Prestatgeria lateral', cat: 'Moble', x: -2.25, z: -1.25, w: 0.42, h: 1.85, d: 1.15, rot: 0, color: '#6b4f39', material: 'Roure tenyit', removed: false, kind: 'box' }
+    ];
+
+    const STYLE_PRESETS = {
+      mediterrani: {
+        title: 'Mediterrani Càlid',
+        prompt: 'Saló mediterrani càlid amb parets de calç sorra, fusta de roure natural, sofà de lli cru i llum de tarda.',
+        summary: 'Parets blanc sorra, parquet de roure daurat, sofà en lli cru, tocs terracota a la butaca i nova olivera decorativa.',
+        wall: '#f5ede0',
+        floor: '#caa57d',
+        lightTint: [255, 224, 178],
+        overrides: { Sofà: '#e7dfd1', Taula: '#c89e6d', Cadira: '#c46a4a', Moble: '#b88e62', Catifa: '#ece2cf', 'Il·luminació': '#fbf4e4' },
+        newItems: [
+          { id: 'ai-olive', name: 'Olivera test terracota (IA)', cat: 'Decoració', x: -2.05, z: 1.5, w: 0.54, h: 1.42, d: 0.54, rot: 0, color: '#567c57', material: 'Fang cuit · IA', removed: false, kind: 'plant', ai: true }
+        ]
+      },
+      japandi: {
+        title: 'Japandi Serè',
+        prompt: 'Estil Japandi minimalista amb fusta de freixe clar, tons pedra, catifa de jute i llum suau.',
+        summary: 'Paleta calmada en tons crema i pedra, mobiliari en freixe clar, estètica depurada i làmpada de paper washi.',
+        wall: '#f2efe9',
+        floor: '#d4ba96',
+        lightTint: [248, 244, 236],
+        overrides: { Sofà: '#dad3c7', Taula: '#c6a278', Cadira: '#7f8477', Moble: '#b9976f', Catifa: '#e6decf', 'Il·luminació': '#fcf8ef' },
+        newItems: [
+          { id: 'ai-washi', name: 'Làmpada Washi (IA)', cat: 'Il·luminació', x: -1.78, z: 1.45, w: 0.42, h: 1.52, d: 0.42, rot: 0, color: '#fff8ea', material: 'Paper arròs · IA', removed: false, kind: 'lamp', ai: true }
+        ]
+      },
+      industrial: {
+        title: 'Loft Industrial Urbà',
+        prompt: 'Loft industrial amb parets de microciment gris càlid, sofà de cuir cognac, taula ferro negre i llum càlida.',
+        summary: 'Microciment gris càlid, fusta fumada, sofà en pell cognac, perfils d’acer negre mat i ambient acollidor.',
+        wall: '#cfcbc5',
+        floor: '#75665a',
+        lightTint: [255, 206, 155],
+        overrides: { Sofà: '#824c2e', Taula: '#2d2b2b', Cadira: '#3c4048', Moble: '#2a2c31', Catifa: '#5b5f66', 'Il·luminació': '#e6b87a' },
+        newItems: [
+          { id: 'ai-bench', name: 'Banc ferro i roure (IA)', cat: 'Taula', x: 1.95, z: -0.1, w: 0.48, h: 0.46, d: 1.2, rot: 0, color: '#3a332d', material: 'Acer i roure · IA', removed: false, kind: 'table', ai: true }
+        ]
+      },
+      nordic: {
+        title: 'Nòrdic Lluminós',
+        prompt: 'Disseny nòrdic molt lluminós amb parets blanc pur, fusta de bedoll clar, blau petroli suau i plantes.',
+        summary: 'Màxima lluminositat amb parets blanques, parquet de bedoll, sofà blau grisós suau i detalls botànics.',
+        wall: '#f7f8fa',
+        floor: '#d8c2a3',
+        lightTint: [235, 244, 255],
+        overrides: { Sofà: '#73889a', Taula: '#d2b28a', Cadira: '#dce2e8', Moble: '#e8e4dc', Catifa: '#e4e7ec', 'Il·luminació': '#ffffff' },
+        newItems: [
+          { id: 'ai-pouf', name: 'Puf llana nòrdica (IA)', cat: 'Cadira', x: 1.35, z: 0.45, w: 0.62, h: 0.42, d: 0.62, rot: 0, color: '#a8b7c4', material: 'Llana bouclé · IA', removed: false, kind: 'box', ai: true }
+        ]
+      }
+    };
+
+    const state = {
+      room: { w: 5.4, h: 2.75, d: 4.4, wall: '#eee7da', floor: '#b99872', lightTint: [255, 236, 205], styleName: null },
+      items: JSON.parse(JSON.stringify(INITIAL_ITEMS)),
+      selectedId: null,
+      mode: 'orbit', // 'orbit' | 'vr'
+      orbit: { yaw: 0.68, pitch: 0.46, dist: 7.4 },
+      vr: { x: 0.0, y: 1.62, z: 1.15, yaw: 0.0, pitch: -0.06, gyro: false },
+      scanning: false,
+      scanProgress: 1,
+      pendingProposal: null,
+      photos: [],
+      refPhotos: [], // { id, dataUrl, base64, mimeType }
+      extractedPalette: null, // { wall, floor, sofa, accent }
+      hitPolys: []
+    };
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+    const canvas = $('#sceneCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = $('#toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    // ----------------------------------------------------------------------
+    // 2. Color & 3D Math Utilities
+    // ----------------------------------------------------------------------
+    function hexToRgb(hex) {
+      const c = hex.replace('#', '');
+      const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function shadeHex(hex, factor, tint = null) {
+      let [r, g, b] = hexToRgb(hex);
+      if (tint) {
+        r = r * 0.88 + tint[0] * 0.12;
+        g = g * 0.88 + tint[1] * 0.12;
+        b = b * 0.88 + tint[2] * 0.12;
+      }
+      r = Math.max(0, Math.min(255, Math.round(r * factor)));
+      g = Math.max(0, Math.min(255, Math.round(g * factor)));
+      b = Math.max(0, Math.min(255, Math.round(b * factor)));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function getCamera() {
+      if (state.mode === 'orbit') {
+        const { yaw, pitch, dist } = state.orbit;
+        const cx = dist * Math.cos(pitch) * Math.sin(yaw);
+        const cy = Math.max(0.8, dist * Math.sin(pitch)) + 0.6;
+        const cz = dist * Math.cos(pitch) * Math.cos(yaw);
+        const target = [0, 0.75, 0];
+        return buildLookAt([cx, cy, cz], target);
+      } else {
+        const { x, y, z, yaw, pitch } = state.vr;
+        const dx = Math.sin(yaw) * Math.cos(pitch);
+        const dy = Math.sin(pitch);
+        const dz = -Math.cos(yaw) * Math.cos(pitch);
+        return buildLookAt([x, y, z], [x + dx, y + dy, z + dz]);
+      }
+    }
+
+    function buildLookAt(eye, target) {
+      let fx = target[0] - eye[0], fy = target[1] - eye[1], fz = target[2] - eye[2];
+      const fl = Math.hypot(fx, fy, fz) || 1;
+      fx /= fl; fy /= fl; fz /= fl;
+      // right = forward x up(0,1,0)
+      let rx = -fz, ry = 0, rz = fx;
+      const rl = Math.hypot(rx, rz) || 1;
+      rx /= rl; rz /= rl;
+      // true up = right x forward
+      const ux = ry * fz - rz * fy;
+      const uy = rz * fx - rx * fz;
+      const uz = rx * fy - ry * fx;
+      return { eye, f: [fx, fy, fz], r: [rx, ry, rz], u: [ux, uy, uz] };
+    }
+
+    function projectPoint(pt, cam, width, height, fov) {
+      const vx = pt[0] - cam.eye[0];
+      const vy = pt[1] - cam.eye[1];
+      const vz = pt[2] - cam.eye[2];
+      const cz = vx * cam.f[0] + vy * cam.f[1] + vz * cam.f[2];
+      if (cz <= 0.12) return null;
+      const cx = vx * cam.r[0] + vy * cam.r[1] + vz * cam.r[2];
+      const cy = vx * cam.u[0] + vy * cam.u[1] + vz * cam.u[2];
+      const scale = (Math.min(width, height) * fov) / cz;
+      return { x: width / 2 + cx * scale, y: height / 2 - cy * scale, z: cz };
+    }
+
+    function makeBoxFaces(cx, yBottom, cz, w, h, d, rotY, color, itemId = null, stroke = null) {
+      const hw = w / 2, hd = d / 2;
+      const cos = Math.cos(rotY), sin = Math.sin(rotY);
+      const local = [
+        [-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd],
+        [-hw, h, -hd], [hw, h, -hd], [hw, h, hd], [-hw, h, hd]
+      ];
+      const pts = local.map(([lx, ly, lz]) => [
+        cx + lx * cos - lz * sin,
+        yBottom + ly,
+        cz + lx * sin + lz * cos
+      ]);
+      const defs = [
+        { idx: [4, 5, 6, 7], shade: 1.06 }, // top
+        { idx: [0, 1, 5, 4], shade: 0.78 }, // back
+        { idx: [2, 3, 7, 6], shade: 0.92 }, // front
+        { idx: [0, 3, 7, 4], shade: 0.84 }, // left
+        { idx: [1, 2, 6, 5], shade: 0.72 }  // right
+      ];
+      return defs.map((f) => ({
+        pts: f.idx.map((i) => pts[i]),
+        color: shadeHex(color, f.shade, state.room.lightTint),
+        itemId,
+        stroke
+      }));
+    }
+
+    function buildFurnitureFaces(item, isSelected) {
+      const faces = [];
+      const stroke = isSelected ? '#ff9457' : 'rgba(15,17,21,0.22)';
+      const yb = item.yBase || 0;
+
+      if (item.kind === 'sofa') {
+        // Base seat + backrest + 2 armrests
+        faces.push(...makeBoxFaces(item.x, yb, item.z, item.w, item.h * 0.48, item.d, item.rot, item.color, item.id, stroke));
+        const backOffset = -item.d * 0.35;
+        const bx = item.x - Math.sin(item.rot) * backOffset;
+        const bz = item.z + Math.cos(item.rot) * backOffset;
+        faces.push(...makeBoxFaces(bx, yb + item.h * 0.42, bz, item.w, item.h * 0.56, item.d * 0.28, item.rot, shadeHex(item.color, 0.94), item.id, stroke));
+      } else if (item.kind === 'table') {
+        // Tabletop + central pedestal / legs
+        faces.push(...makeBoxFaces(item.x, yb + item.h - 0.06, item.z, item.w, 0.06, item.d, item.rot, item.color, item.id, stroke));
+        faces.push(...makeBoxFaces(item.x, yb, item.z, item.w * 0.65, item.h - 0.06, item.d * 0.55, item.rot, shadeHex(item.color, 0.76), item.id, stroke));
+      } else if (item.kind === 'lamp') {
+        faces.push(...makeBoxFaces(item.x, yb, item.z, 0.28, 0.05, 0.28, 0, '#3a3d45', item.id, stroke));
+        faces.push(...makeBoxFaces(item.x, yb + 0.05, item.z, 0.05, item.h - 0.42, 0.05, 0, '#555861', item.id, stroke));
+        faces.push(...makeBoxFaces(item.x, yb + item.h - 0.42, item.z, item.w, 0.38, item.d, 0, item.color, item.id, stroke));
+      } else if (item.kind === 'plant') {
+        faces.push(...makeBoxFaces(item.x, yb, item.z, item.w * 0.7, 0.38, item.d * 0.7, 0, '#b56e4b', item.id, stroke));
+        faces.push(...makeBoxFaces(item.x, yb + 0.38, item.z, item.w, item.h - 0.38, item.d, 0.4, item.color, item.id, stroke));
+      } else {
+        faces.push(...makeBoxFaces(item.x, yb, item.z, item.w, item.h, item.d, item.rot, item.color, item.id, stroke));
+      }
+      return faces;
+    }
+
+    // ----------------------------------------------------------------------
+    // 3. Main 3D & VR Renderer
+    // ----------------------------------------------------------------------
+    function renderScene(targetCtx = ctx, width = canvas.width, height = canvas.height, photorealPass = false) {
+      const cam = getCamera();
+      const fov = state.mode === 'vr' ? 0.92 : 1.05;
+
+      // Sky / background
+      const grad = targetCtx.createLinearGradient(0, 0, 0, height);
+      if (state.mode === 'vr' || photorealPass) {
+        grad.addColorStop(0, shadeHex(state.room.wall, 0.72));
+        grad.addColorStop(1, '#12151c');
+      } else {
+        grad.addColorStop(0, '#1e232e');
+        grad.addColorStop(1, '#0d0f14');
+      }
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(0, 0, width, height);
+
+      const { w, h, d, wall, floor } = state.room;
+      const hw = w / 2, hd = d / 2;
+      const polys = [];
+
+      // Floor
+      polys.push({
+        pts: [[-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd]],
+        color: shadeHex(floor, 1.0, state.room.lightTint),
+        stroke: 'rgba(0,0,0,0.18)',
+        isFloor: true
+      });
+
+      // Floor plank lines
+      for (let i = -2; i <= 2; i++) {
+        const px = (i / 2.5) * hw;
+        polys.push({
+          pts: [[px, 0.002, -hd], [px + 0.015, 0.002, -hd], [px + 0.015, 0.002, hd], [px, 0.002, hd]],
+          color: 'rgba(0,0,0,0.06)',
+          stroke: null
+        });
+      }
+
+      // Smart wall visibility: show all 4 walls in VR, or back-facing walls in Orbit
+      const showBack = state.mode === 'vr' || cam.eye[2] > -hd;
+      const showFront = state.mode === 'vr' || cam.eye[2] < hd - 1.5;
+      const showLeft = state.mode === 'vr' || cam.eye[0] > -hw;
+      const showRight = state.mode === 'vr' || cam.eye[0] < hw - 1.5;
+
+      if (showBack) {
+        polys.push({ pts: [[-hw, 0, -hd], [hw, 0, -hd], [hw, h, -hd], [-hw, h, -hd]], color: shadeHex(wall, 0.96, state.room.lightTint), stroke: 'rgba(0,0,0,0.14)' });
+        // Window with daylight on back wall
+        polys.push({ pts: [[-1.1, 0.95, -hd + 0.02], [1.1, 0.95, -hd + 0.02], [1.1, 2.35, -hd + 0.02], [-1.1, 2.35, -hd + 0.02]], color: '#dff0ff', stroke: '#4b5563' });
+      }
+      if (showFront) {
+        polys.push({ pts: [[-hw, 0, hd], [hw, 0, hd], [hw, h, hd], [-hw, h, hd]], color: shadeHex(wall, 0.90, state.room.lightTint), stroke: 'rgba(0,0,0,0.14)' });
+      }
+      if (showLeft) {
+        polys.push({ pts: [[-hw, 0, -hd], [-hw, 0, hd], [-hw, h, hd], [-hw, h, -hd]], color: shadeHex(wall, 0.88, state.room.lightTint), stroke: 'rgba(0,0,0,0.14)' });
+      }
+      if (showRight) {
+        polys.push({ pts: [[hw, 0, -hd], [hw, 0, hd], [hw, h, hd], [hw, h, -hd]], color: shadeHex(wall, 0.84, state.room.lightTint), stroke: 'rgba(0,0,0,0.14)' });
+      }
+      if (state.mode === 'vr') {
+        polys.push({ pts: [[-hw, h, -hd], [hw, h, -hd], [hw, h, hd], [-hw, h, hd]], color: shadeHex(wall, 1.02, state.room.lightTint), stroke: null });
+      }
+
+      // Active Furniture items (respecting LiDAR scan progressive reveal)
+      const activeItems = state.items.filter((it) => !it.removed);
+      const visibleCount = state.scanning ? Math.floor(state.scanProgress * activeItems.length) : activeItems.length;
+      for (let i = 0; i < visibleCount; i++) {
+        const it = activeItems[i];
+        polys.push(...buildFurnitureFaces(it, it.id === state.selectedId && !photorealPass));
+      }
+
+      // Project & depth sort (Painter's algorithm)
+      const projected = [];
+      for (const poly of polys) {
+        const screenPts = [];
+        let zSum = 0;
+        let ok = true;
+        for (const p of poly.pts) {
+          const sp = projectPoint(p, cam, width, height, fov);
+          if (!sp) { ok = false; break; }
+          screenPts.push(sp);
+          zSum += sp.z;
+        }
+        if (!ok) continue;
+        // Slight bias so floor draws first
+        const avgZ = (zSum / screenPts.length) + (poly.isFloor ? 6 : 0);
+        projected.push({ screenPts, avgZ, color: poly.color, stroke: poly.stroke, itemId: poly.itemId });
+      }
+
+      projected.sort((a, b) => b.avgZ - a.avgZ);
+
+      if (!photorealPass) state.hitPolys = projected.filter((p) => p.itemId);
+
+      for (const p of projected) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.screenPts[0].x, p.screenPts[0].y);
+        for (let i = 1; i < p.screenPts.length; i++) {
+          targetCtx.lineTo(p.screenPts[i].x, p.screenPts[i].y);
+        }
+        targetCtx.closePath();
+        targetCtx.fillStyle = p.color;
+        targetCtx.fill();
+        if (p.stroke) {
+          targetCtx.strokeStyle = p.stroke;
+          targetCtx.lineWidth = p.itemId === state.selectedId && !photorealPass ? 2.2 : 0.8;
+          targetCtx.stroke();
+        }
+      }
+
+      // LiDAR laser sweep effect
+      if (state.scanning) {
+        const sweepY = height * (0.15 + 0.7 * state.scanProgress);
+        const lg = targetCtx.createLinearGradient(0, sweepY - 30, 0, sweepY + 30);
+        lg.addColorStop(0, 'rgba(52,211,153,0)');
+        lg.addColorStop(0.5, 'rgba(52,211,153,0.45)');
+        lg.addColorStop(1, 'rgba(52,211,153,0)');
+        targetCtx.fillStyle = lg;
+        targetCtx.fillRect(0, sweepY - 30, width, 60);
+      }
+
+      // Photorealistic architectural render post-processing pass
+      if (photorealPass) {
+        const sunGrad = targetCtx.createRadialGradient(width * 0.5, height * 0.25, 20, width * 0.5, height * 0.5, width * 0.75);
+        sunGrad.addColorStop(0, 'rgba(255, 238, 205, 0.22)');
+        sunGrad.addColorStop(0.55, 'rgba(255, 220, 180, 0.05)');
+        sunGrad.addColorStop(1, 'rgba(10, 12, 18, 0.34)');
+        targetCtx.fillStyle = sunGrad;
+        targetCtx.fillRect(0, 0, width, height);
+      }
+    }
+
+    function resizeCanvas() {
+      const wrap = $('#viewportWrap');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(300, Math.floor(wrap.clientWidth * dpr));
+      canvas.height = Math.max(240, Math.floor(wrap.clientHeight * dpr));
+      renderScene();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // ----------------------------------------------------------------------
+    // 4. Hit Testing (Tap/Click Furniture in 3D) & Drag Orbit / Look
+    // ----------------------------------------------------------------------
+    function pointInPoly(px, py, pts) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x, yi = pts[i].y;
+        const xj = pts[j].x, yj = pts[j].y;
+        const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    let dragging = false, dragMoved = false, lastX = 0, lastY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      dragMoved = false;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      if (Math.hypot(dx, dy) > 3) dragMoved = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      if (state.mode === 'orbit') {
+        state.orbit.yaw -= dx * 0.008;
+        state.orbit.pitch = Math.max(0.12, Math.min(1.25, state.orbit.pitch + dy * 0.007));
+      } else {
+        state.vr.yaw -= dx * 0.006;
+        state.vr.pitch = Math.max(-0.75, Math.min(0.75, state.vr.pitch - dy * 0.005));
+      }
+      renderScene();
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      dragging = false;
+      if (!dragMoved && state.mode === 'orbit') {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const px = (e.clientX - rect.left) * scaleX;
+        const py = (e.clientY - rect.top) * scaleY;
+
+        let found = null;
+        for (let i = state.hitPolys.length - 1; i >= 0; i--) {
+          if (pointInPoly(px, py, state.hitPolys[i].screenPts)) {
+            found = state.hitPolys[i].itemId;
+            break;
+          }
+        }
+        selectItem(found === state.selectedId ? null : found);
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      if (state.mode !== 'orbit') return;
+      e.preventDefault();
+      state.orbit.dist = Math.max(3.8, Math.min(12.0, state.orbit.dist + e.deltaY * 0.005));
+      renderScene();
+    }, { passive: false });
+
+    // ----------------------------------------------------------------------
+    // 5. Inventory & Selection UI
+    // ----------------------------------------------------------------------
+    function selectItem(id) {
+      state.selectedId = id;
+      const item = state.items.find((x) => x.id === id && !x.removed);
+      const bar = $('#selectedBar');
+      if (item) {
+        $('#selName').textContent = item.name;
+        $('#selMeta').textContent = `${item.cat} · ${Math.round(item.w*100)}×${Math.round(item.d*100)}×${Math.round(item.h*100)} cm · ${item.material}`;
+        bar.classList.add('visible');
+      } else {
+        bar.classList.remove('visible');
+      }
+      renderInventory();
+      renderScene();
+    }
+
+    function renderInventory() {
+      const active = state.items.filter((x) => !x.removed);
+      const removed = state.items.filter((x) => x.removed);
+      $('#statActive').textContent = active.length;
+      $('#statRemoved').textContent = removed.length;
+      $('#statArea').textContent = (state.room.w * state.room.d).toFixed(1);
+
+      $('#activeInventoryList').innerHTML = active.map((it) => `
+        <div class="inv-item ${it.id === state.selectedId ? 'selected' : ''}" data-select="${it.id}">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span class="swatch" style="background:${it.color};"></span>
+            <div style="min-width:0;">
+              <div class="inv-title">${it.name}</div>
+              <div class="inv-meta">${it.cat} · ${Math.round(it.w*100)}×${Math.round(it.d*100)} cm</div>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-danger" data-remove="${it.id}" title="Eliminar virtualment">✕</button>
+        </div>
+      `).join('');
+
+      $$('[data-select]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-remove]')) return;
+          selectItem(el.dataset.select);
+        });
+      });
+
+      $$('[data-remove]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeItemVirtually(btn.dataset.remove);
+        });
+      });
+
+      const remSec = $('#removedSection');
+      remSec.style.display = removed.length ? 'block' : 'none';
+      $('#removedInventoryList').innerHTML = removed.map((it) => `
+        <div class="inv-item removed">
+          <div>
+            <div class="inv-title" style="text-decoration:line-through;">${it.name}</div>
+            <div class="inv-meta">${it.cat}</div>
+          </div>
+          <button class="btn btn-sm" data-restore="${it.id}">Restaurar</button>
+        </div>
+      `).join('');
+
+      $$('[data-restore]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const it = state.items.find((x) => x.id === btn.dataset.restore);
+          if (it) {
+            it.removed = false;
+            renderInventory();
+            renderScene();
+            toast(`Restaurat: ${it.name}`);
+          }
+        });
+      });
+    }
+
+    function removeItemVirtually(id) {
+      const it = state.items.find((x) => x.id === id);
+      if (!it) return;
+      it.removed = true;
+      if (state.selectedId === id) state.selectedId = null;
+      $('#selectedBar').classList.remove('visible');
+      renderInventory();
+      renderScene();
+      toast(`Eliminat virtualment: ${it.name}`);
+    }
+
+    const PALETTE_CYCLE = ['#e7dfd1', '#4c5d70', '#c46a4a', '#567c57', '#2f323a', '#c89e6d'];
+    $('#selDeleteBtn').addEventListener('click', () => state.selectedId && removeItemVirtually(state.selectedId));
+    $('#selRotateBtn').addEventListener('click', () => {
+      const it = state.items.find((x) => x.id === state.selectedId);
+      if (!it) return;
+      it.rot += Math.PI / 2;
+      renderScene();
+    });
+    $('#selColorBtn').addEventListener('click', () => {
+      const it = state.items.find((x) => x.id === state.selectedId);
+      if (!it) return;
+      const idx = (PALETTE_CYCLE.indexOf(it.color) + 1) % PALETTE_CYCLE.length;
+      it.color = PALETTE_CYCLE[idx];
+      renderInventory();
+      renderScene();
+    });
+
+    $('#restoreAllBtn').addEventListener('click', () => {
+      state.items.forEach((x) => { x.removed = false; });
+      renderInventory();
+      renderScene();
+      toast('Tots els objectes restaurats!');
+    });
+
+    $('#exportInvBtn').addEventListener('click', () => {
+      const data = JSON.stringify({ room: state.room, items: state.items }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'espai3d-inventari.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Inventari exportat en JSON');
+    });
+
+    // ----------------------------------------------------------------------
+    // 6. Simulated LiDAR Room Scan
+    // ----------------------------------------------------------------------
+    $('#scanBtn').addEventListener('click', () => {
+      if (state.scanning) return;
+      state.scanning = true;
+      state.scanProgress = 0;
+      $('#scanBanner').classList.add('active');
+      const start = performance.now();
+      const duration = 2200;
+
+      function tick(now) {
+        state.scanProgress = Math.min(1, (now - start) / duration);
+        const pct = Math.round(state.scanProgress * 100);
+        $('#scanProgressText').textContent = `Malla LiDAR ${pct}% · ${Math.round(state.scanProgress * state.items.length)} objectes detectats`;
+        state.orbit.yaw += 0.012;
+        renderScene();
+        if (state.scanProgress < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          state.scanning = false;
+          $('#scanBanner').classList.remove('active');
+          toast('Escaneig 3D completat · Inventari actualitzat!');
+          renderScene();
+        }
+      }
+      requestAnimationFrame(tick);
+    });
+
+    // ----------------------------------------------------------------------
+    // 7. Reference Photos + AI Interior Designer (Gemini Multimodal / Demo)
+    // ----------------------------------------------------------------------
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+    }
+
+    function extractPaletteFromPhotos() {
+      if (!state.refPhotos.length) {
+        state.extractedPalette = null;
+        $('#paletteBar').classList.remove('visible');
+        return;
+      }
+      const c = document.createElement('canvas');
+      c.width = 48; c.height = 48;
+      const g = c.getContext('2d');
+      const samples = [];
+      let loaded = 0;
+
+      state.refPhotos.forEach((ph) => {
+        const img = new Image();
+        img.onload = () => {
+          g.drawImage(img, 0, 0, 48, 48);
+          const data = g.getImageData(0, 0, 48, 48).data;
+          for (let i = 0; i < data.length; i += 16) {
+            const r = data[i], gr = data[i + 1], b = data[i + 2];
+            const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+            const sat = Math.max(r, gr, b) - Math.min(r, gr, b);
+            samples.push({ r, g: gr, b, lum, sat });
+          }
+          loaded++;
+          if (loaded === state.refPhotos.length && samples.length) {
+            const lights = samples.filter((s) => s.lum > 175).sort((a, b) => b.lum - a.lum);
+            const mids = samples.filter((s) => s.lum >= 85 && s.lum <= 175);
+            const accents = [...samples].sort((a, b) => b.sat - a.sat);
+            const avg = (arr, fb) => {
+              if (!arr.length) return fb;
+              const slice = arr.slice(0, Math.min(40, arr.length));
+              const sr = slice.reduce((a, s) => a + s.r, 0) / slice.length;
+              const sg = slice.reduce((a, s) => a + s.g, 0) / slice.length;
+              const sb = slice.reduce((a, s) => a + s.b, 0) / slice.length;
+              return rgbToHex(sr, sg, sb);
+            };
+            const wall = avg(lights, '#f3ece0');
+            const floor = avg(mids, '#c29d76');
+            const accent = avg(accents, '#c46a4a');
+            const sofa = avg(mids.slice(Math.floor(mids.length / 2)), '#6b7280');
+            state.extractedPalette = { wall, floor, sofa, accent };
+
+            $('#paletteDots').innerHTML = [wall, floor, sofa, accent]
+              .map((hex) => `<span class="palette-dot" style="background:${hex};" title="${hex}"></span>`)
+              .join('');
+            $('#paletteBar').classList.add('visible');
+          }
+        };
+        img.src = ph.dataUrl;
+      });
+    }
+
+    function renderRefPhotos() {
+      $('#refCountLbl').textContent = `${state.refPhotos.length}/4`;
+      $('#refThumbs').innerHTML = state.refPhotos.map((ph, idx) => `
+        <div class="ref-thumb">
+          <img src="${ph.dataUrl}" alt="Referència ${idx + 1}" />
+          <button type="button" data-del-ref="${ph.id}" title="Treure">×</button>
+        </div>
+      `).join('');
+
+      $$('[data-del-ref]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.refPhotos = state.refPhotos.filter((p) => String(p.id) !== btn.dataset.delRef);
+          renderRefPhotos();
+          extractPaletteFromPhotos();
+        });
+      });
+    }
+
+    function handleRefFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+      const remaining = 4 - state.refPhotos.length;
+      if (remaining <= 0) {
+        toast('Màxim 4 fotos de referència');
+        return;
+      }
+      files.slice(0, remaining).forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = String(dataUrl).split(',')[1] || '';
+          state.refPhotos.push({
+            id: Date.now() + Math.random(),
+            dataUrl,
+            base64,
+            mimeType: file.type || 'image/jpeg'
+          });
+          renderRefPhotos();
+          extractPaletteFromPhotos();
+        };
+        reader.readAsDataURL(file);
+      });
+      if (files.length) toast(`${Math.min(files.length, remaining)} foto(s) de referència afegida(es)!`);
+    }
+
+    const refDrop = $('#refDropzone');
+    const refInput = $('#refFileInput');
+    refDrop.addEventListener('click', () => refInput.click());
+    refDrop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') refInput.click(); });
+    refInput.addEventListener('change', (e) => { handleRefFiles(e.target.files); e.target.value = ''; });
+    refDrop.addEventListener('dragover', (e) => { e.preventDefault(); refDrop.classList.add('dragover'); });
+    refDrop.addEventListener('dragleave', () => refDrop.classList.remove('dragover'));
+    refDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      refDrop.classList.remove('dragover');
+      handleRefFiles(e.dataTransfer.files);
+    });
+
+    $$('#presetGrid .preset-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        $$('#presetGrid .preset-card').forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+        const p = STYLE_PRESETS[card.dataset.preset];
+        if (p) $('#aiPromptInput').value = p.prompt;
+      });
+    });
+
+    function matchLocalProposal(promptText) {
+      const low = promptText.toLowerCase();
+      let base = STYLE_PRESETS.mediterrani;
+      if (low.includes('japandi') || low.includes('japon') || low.includes('minimal')) base = STYLE_PRESETS.japandi;
+      else if (low.includes('industrial') || low.includes('loft') || low.includes('ciment') || low.includes('fosc')) base = STYLE_PRESETS.industrial;
+      else if (low.includes('nòrdic') || low.includes('nordic') || low.includes('blanc') || low.includes('bedoll')) base = STYLE_PRESETS.nordic;
+
+      // Si l'usuari ha adjuntat fotos de referència, apliquem la paleta extreta real!
+      if (state.extractedPalette) {
+        const pal = state.extractedPalette;
+        return {
+          ...base,
+          title: `Inspirat en les teves fotos (${state.refPhotos.length})`,
+          summary: `Paleta extreta directament de les ${state.refPhotos.length} foto(s) de referència adjuntes: parets, terra, tapisseria i accents cromàtics adaptats al mapa 3D.`,
+          wall: pal.wall,
+          floor: pal.floor,
+          overrides: {
+            Sofà: pal.sofa,
+            Taula: pal.floor,
+            Cadira: pal.accent,
+            Moble: pal.floor,
+            Catifa: pal.wall,
+            'Il·luminació': '#fbf6ea'
+          }
+        };
+      }
+      return base;
+    }
+
+    $('#generateAiBtn').addEventListener('click', async () => {
+      const prompt = $('#aiPromptInput').value.trim();
+      const apiKey = $('#geminiKeyInput').value.trim();
+      const btn = $('#generateAiBtn');
+      btn.disabled = true;
+      btn.textContent = state.refPhotos.length ? 'Analitzant fotos de referència...' : 'Generant proposta amb IA...';
+
+      let proposal = matchLocalProposal(prompt);
+
+      if (apiKey) {
+        try {
+          const parts = [{
+            text: `Ets un interiorista expert. Analitza les fotos de referència adjuntes (si n'hi ha) i respon NOMÉS JSON: {"title":"...","summary":"...","wall":"#RRGGBB","floor":"#RRGGBB","overrides":{"Sofà":"#RRGGBB","Taula":"#RRGGBB","Cadira":"#RRGGBB","Catifa":"#RRGGBB"}} per a aquesta petició en català: ${prompt}`
+          }];
+          state.refPhotos.forEach((ph) => {
+            parts.push({ inlineData: { mimeType: ph.mimeType, data: ph.base64 } });
+          });
+
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          if (resp.ok) {
+            const json = await resp.json();
+            const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (txt) {
+              const parsed = JSON.parse(txt);
+              proposal = { ...proposal, ...parsed };
+            }
+          }
+        } catch (err) {
+          console.warn('Fallback a motor local:', err);
+        }
+      } else {
+        await new Promise((r) => setTimeout(r, 450));
+      }
+
+      state.pendingProposal = proposal;
+      $('#proposalTitle').textContent = `Proposta: ${proposal.title}`;
+      $('#proposalSummary').textContent = proposal.summary;
+      $('#proposalBox').classList.add('visible');
+      btn.disabled = false;
+      btn.textContent = '✦ Generar proposta amb IA';
+    });
+
+    $('#applyProposalBtn').addEventListener('click', () => {
+      const p = state.pendingProposal;
+      if (!p) return;
+      state.room.wall = p.wall;
+      state.room.floor = p.floor;
+      state.room.lightTint = p.lightTint || [255, 232, 198];
+      state.room.styleName = p.title;
+
+      // Remove previous AI items and apply overrides
+      state.items = state.items.filter((it) => !it.ai);
+      state.items.forEach((it) => {
+        if (p.overrides && p.overrides[it.cat]) {
+          it.color = p.overrides[it.cat];
+        }
+      });
+      if (p.newItems) {
+        p.newItems.forEach((ni) => state.items.push({ ...ni }));
+      }
+
+      const badge = $('#styleBadge');
+      badge.textContent = `✦ Estil aplicat: ${p.title}`;
+      badge.style.display = 'inline-flex';
+      renderInventory();
+      renderScene();
+      toast(`Disseny «${p.title}» aplicat al mapa 3D!`);
+    });
+
+    // ----------------------------------------------------------------------
+    // 8. Photorealistic Photo Capture
+    // ----------------------------------------------------------------------
+    function capturePhotorealPhoto() {
+      const off = document.createElement('canvas');
+      off.width = 960;
+      off.height = 600;
+      const octx = off.getContext('2d');
+      renderScene(octx, off.width, off.height, true);
+
+      // Subtle architectural stamp
+      octx.fillStyle = 'rgba(15,17,21,0.55)';
+      octx.fillRect(18, off.height - 42, 290, 26);
+      octx.fillStyle = '#f3f4f6';
+      octx.font = '600 12px -apple-system, sans-serif';
+      const label = state.room.styleName ? `Espai3D Render · ${state.room.styleName}` : 'Espai3D Render · Vista Actual';
+      octx.fillText(label, 28, off.height - 25);
+
+      const url = off.toDataURL('image/png');
+      state.photos.unshift({
+        id: Date.now(),
+        url,
+        label: state.room.styleName || 'Espai original',
+        mode: state.mode === 'vr' ? 'VR 360°' : 'Vista 3D'
+      });
+      renderPhotos();
+      toast('Foto fotorealista capturada a la galeria!');
+      switchTab('photosTab');
+    }
+
+    function renderPhotos() {
+      $('#photoCount').textContent = state.photos.length;
+      const list = $('#photosList');
+      if (!state.photos.length) return;
+      list.innerHTML = state.photos.map((ph) => `
+        <div class="photo-card">
+          <img src="${ph.url}" alt="Render ${ph.label}" />
+          <div class="photo-card-body">
+            <div>
+              <div style="font-size:0.82rem;font-weight:700;">${ph.label}</div>
+              <div style="font-size:0.7rem;color:var(--muted);">${ph.mode} · Render arquitectònic</div>
+            </div>
+            <a class="btn btn-sm" href="${ph.url}" download="espai3d-foto-${ph.id}.png">Desar PNG</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    $('#photoBtn').addEventListener('click', capturePhotorealPhoto);
+    $('#vrPhotoBtn').addEventListener('click', capturePhotorealPhoto);
+
+    // ----------------------------------------------------------------------
+    // 9. Real-Time First-Person VR 360° + Gyroscope + Walking
+    // ----------------------------------------------------------------------
+    function setVRMode(enabled) {
+      state.mode = enabled ? 'vr' : 'orbit';
+      $('#orbitHud').style.display = enabled ? 'none' : 'flex';
+      $('#orbitBottomHud').style.display = enabled ? 'none' : 'flex';
+      $('#vrHud').classList.toggle('active', enabled);
+      $('#vrToggleBtn').textContent = enabled ? 'Sortir VR' : 'VR 360°';
+      if (enabled) {
+        state.selectedId = null;
+        $('#selectedBar').classList.remove('visible');
+        toast('Mode VR 360° actiu! Mira al voltant o camina amb WASD / fletxes.');
+      }
+      renderScene();
+    }
+
+    $('#vrToggleBtn').addEventListener('click', () => setVRMode(state.mode !== 'vr'));
+    $('#exitVrBtn').addEventListener('click', () => setVRMode(false));
+
+    function stepVR(dir) {
+      const speed = 0.28;
+      const sin = Math.sin(state.vr.yaw), cos = Math.cos(state.vr.yaw);
+      let nx = state.vr.x, nz = state.vr.z;
+      if (dir === 'fwd') { nx += sin * speed; nz -= cos * speed; }
+      if (dir === 'back') { nx -= sin * speed; nz += cos * speed; }
+      if (dir === 'left') { nx -= cos * speed; nz -= sin * speed; }
+      if (dir === 'right') { nx += cos * speed; nz += sin * speed; }
+      const pad = 0.45;
+      state.vr.x = Math.max(-state.room.w / 2 + pad, Math.min(state.room.w / 2 - pad, nx));
+      state.vr.z = Math.max(-state.room.d / 2 + pad, Math.min(state.room.d / 2 - pad, nz));
+      renderScene();
+    }
+
+    $$('[data-move]').forEach((btn) => {
+      btn.addEventListener('click', () => stepVR(btn.dataset.move));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.mode !== 'vr') return;
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') stepVR('fwd');
+      if (k === 's' || k === 'arrowdown') stepVR('back');
+      if (k === 'a' || k === 'arrowleft') stepVR('left');
+      if (k === 'd' || k === 'arrowright') stepVR('right');
+      if (k === 'escape') setVRMode(false);
+    });
+
+    // Gyroscope (iOS DeviceOrientationEvent)
+    function handleOrientation(e) {
+      if (!state.vr.gyro || state.mode !== 'vr') return;
+      if (typeof e.alpha === 'number' && typeof e.beta === 'number') {
+        state.vr.yaw = -(e.alpha * Math.PI) / 180;
+        state.vr.pitch = Math.max(-0.7, Math.min(0.7, ((e.beta - 90) * Math.PI) / 180));
+        renderScene();
+      }
+    }
+
+    $('#gyroBtn').addEventListener('click', async () => {
+      if (!state.vr.gyro) {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const perm = await DeviceOrientationEvent.requestPermission();
+            if (perm !== 'granted') { toast('Permís de giroscopi denegat'); return; }
+          } catch (_) {}
+        }
+        window.addEventListener('deviceorientation', handleOrientation);
+        state.vr.gyro = true;
+        $('#gyroBtn').textContent = '◎ Giroscopi: ON';
+        toast('Giroscopi activat (mou el mòbil en 360°)');
+      } else {
+        window.removeEventListener('deviceorientation', handleOrientation);
+        state.vr.gyro = false;
+        $('#gyroBtn').textContent = '◎ Giroscopi: OFF';
+      }
+    });
+
+    // Camera zoom/reset buttons
+    $('#zoomInBtn').addEventListener('click', () => { state.orbit.dist = Math.max(3.8, state.orbit.dist - 0.8); renderScene(); });
+    $('#zoomOutBtn').addEventListener('click', () => { state.orbit.dist = Math.min(12.0, state.orbit.dist + 0.8); renderScene(); });
+    $('#resetCamBtn').addEventListener('click', () => { state.orbit = { yaw: 0.68, pitch: 0.46, dist: 7.4 }; renderScene(); });
+
+    // Tabs
+    function switchTab(id) {
+      $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+      $$('.tab-content').forEach((c) => c.classList.toggle('active', c.id === id));
+    }
+    $$('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+    // Init
+    renderInventory();
+    resizeCanvas();
+  })();
+  </script>
+</body>
+</html>

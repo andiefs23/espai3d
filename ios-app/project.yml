@@ -1,0 +1,31 @@
+name: Espai3D
+options:
+  bundleIdPrefix: cat.espai3d
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.4"
+
+targets:
+  Espai3D:
+    type: application
+    platform: iOS
+    sources:
+      - path: Espai3D
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cat.espai3d.app
+        INFOPLIST_FILE: Espai3D/Info.plist
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: Espai3D/Info.plist
+      properties:
+        CFBundleDisplayName: Espai3D
+        NSCameraUsageDescription: "Espai3D utilitza la càmera i el sensor LiDAR per escanejar l'habitació en 3D i detectar el mobiliari."
+        NSMotionUsageDescription: "Espai3D utilitza el giroscopi de l'iPhone per explorar l'espai renovat en mode VR 360° en temps real."
+        NSPhotoLibraryAddUsageDescription: "Espai3D necessita permís per desar les fotos renderitzades del teu espai renovat."
+        UIRequiredDeviceCapabilities:
+          - arm64
+          - arkit
+        UILaunchScreen: {}
